@@ -19,6 +19,10 @@ public class Company implements Serializable {
 
     private String defaultCurrency = "INR";
 
+    private Double tlApprovalLimit = 10000.0;
+
+    private Double supervisorApprovalLimit = 25000.0;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getName() { return name; }
@@ -27,4 +31,8 @@ public class Company implements Serializable {
     public void setInviteCode(String inviteCode) { this.inviteCode = inviteCode; }
     public String getDefaultCurrency() { return defaultCurrency; }
     public void setDefaultCurrency(String defaultCurrency) { this.defaultCurrency = defaultCurrency; }
+    public Double getTlApprovalLimit() { return tlApprovalLimit != null ? tlApprovalLimit : 10000.0; }
+    public void setTlApprovalLimit(Double tlApprovalLimit) { this.tlApprovalLimit = tlApprovalLimit; }
+    public Double getSupervisorApprovalLimit() { return supervisorApprovalLimit != null ? supervisorApprovalLimit : 25000.0; }
+    public void setSupervisorApprovalLimit(Double supervisorApprovalLimit) { this.supervisorApprovalLimit = supervisorApprovalLimit; }
 }

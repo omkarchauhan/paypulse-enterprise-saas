@@ -29,6 +29,14 @@ public class AppUser implements Serializable {
 
     private String companyName;
 
+    private String teamName = "Core Team";
+
+    private String department = "ENGINEERING";
+
+    private String reportingToEmail;
+
+    private String secondaryApproverEmail;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getFullName() { return fullName; }
@@ -43,4 +51,12 @@ public class AppUser implements Serializable {
     public void setCompanyCode(String companyCode) { this.companyCode = companyCode; }
     public String getCompanyName() { return companyName; }
     public void setCompanyName(String companyName) { this.companyName = companyName; }
+    public String getTeamName() { return teamName; }
+    public void setTeamName(String teamName) { this.teamName = teamName; }
+    public String getDepartment() { return department; }
+    public void setDepartment(String department) { this.department = department; }
+    public String getReportingToEmail() { return reportingToEmail; }
+    public void setReportingToEmail(String reportingToEmail) { this.reportingToEmail = reportingToEmail; }
+    public String getSecondaryApproverEmail() { return secondaryApproverEmail; }
+    public void setSecondaryApproverEmail(String secondaryApproverEmail) { this.secondaryApproverEmail = secondaryApproverEmail; }
 }

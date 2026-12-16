@@ -41,9 +41,15 @@ public class AuthService {
         if (req.getInviteCode() != null && !req.getInviteCode().isBlank()) {
             company = companyRepository.findByInviteCodeIgnoreCase(req.getInviteCode().trim())
                     .orElseThrow(() -> new IllegalArgumentException("Invalid workspace invite code"));
-            role = (req.getRole() != null && !req.getRole().isBlank())
-                    ? Role.valueOf(req.getRole())
-                    : Role.ROLE_EMPLOYEE;
+            if (req.getRole() != null && !req.getRole().isBlank()) {
+                try {
+                    role = Role.valueOf(req.getRole().trim().toUpperCase());
+                } catch (IllegalArgumentException e) {
+                    role = Role.ROLE_EMPLOYEE;
+                }
+            } else {
+                role = Role.ROLE_EMPLOYEE;
+            }
         } else {
             String orgName = (req.getCompanyName() != null && !req.getCompanyName().isBlank())
                     ? req.getCompanyName().trim()
@@ -56,6 +62,8 @@ public class AuthService {
             company.setName(orgName);
             company.setInviteCode(code);
             company.setDefaultCurrency(req.getDefaultCurrency() != null ? req.getDefaultCurrency() : "INR");
+            company.setTlApprovalLimit(10000.0);
+            company.setSupervisorApprovalLimit(25000.0);
             company = companyRepository.save(company);
             role = Role.ROLE_SENIOR_ADMIN;
         }
@@ -67,6 +75,8 @@ public class AuthService {
         user.setRole(role);
         user.setCompanyCode(company.getInviteCode());
         user.setCompanyName(company.getName());
+        user.setTeamName("Core Team");
+        user.setDepartment("ENGINEERING");
         userRepository.save(user);
 
         String token = jwtUtil.generateToken(user.getEmail(), user.getRole().name(), user.getCompanyCode());

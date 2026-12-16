@@ -1,9 +1,10 @@
 package com.paypulse.service;
 
 import com.paypulse.dto.DashboardSummary;
-import com.paypulse.model.Expense;
-import com.paypulse.model.ExpenseStatus;
+import com.paypulse.model.*;
+import com.paypulse.repository.CompanyRepository;
 import com.paypulse.repository.ExpenseRepository;
+import com.paypulse.repository.UserRepository;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.*;
@@ -22,12 +23,33 @@ import java.util.stream.Collectors;
 public class ExpenseService {
 
     private final ExpenseRepository expenseRepository;
+    private final UserRepository userRepository;
+    private final CompanyRepository companyRepository;
     private final KafkaTemplate<String, String> kafkaTemplate;
     private static final String TOPIC = "expense-events";
 
-    public ExpenseService(ExpenseRepository expenseRepository, KafkaTemplate<String, String> kafkaTemplate) {
+    public ExpenseService(ExpenseRepository expenseRepository,
+                          UserRepository userRepository,
+                          CompanyRepository companyRepository,
+                          KafkaTemplate<String, String> kafkaTemplate) {
         this.expenseRepository = expenseRepository;
+        this.userRepository = userRepository;
+        this.companyRepository = companyRepository;
         this.kafkaTemplate = kafkaTemplate;
+    }
+
+    private double getCompanySupervisorLimit(String companyCode, String currency) {
+        double inrLimit = companyRepository.findByInviteCodeIgnoreCase(companyCode)
+                .map(Company::getSupervisorApprovalLimit)
+                .orElse(25000.0);
+        return "INR".equalsIgnoreCase(currency) ? inrLimit : Math.max(500.0, inrLimit / 50.0);
+    }
+
+    private double getCompanyTlLimit(String companyCode, String currency) {
+        double inrLimit = companyRepository.findByInviteCodeIgnoreCase(companyCode)
+                .map(Company::getTlApprovalLimit)
+                .orElse(10000.0);
+        return "INR".equalsIgnoreCase(currency) ? inrLimit : Math.max(200.0, inrLimit / 50.0);
     }
 
     @CacheEvict(value = {"expensesSummary"}, allEntries = true)
@@ -45,9 +67,8 @@ public class ExpenseService {
             expense.setCurrency("INR");
         }
 
-        boolean isHighValue = ("INR".equalsIgnoreCase(expense.getCurrency()) && expense.getAmount() >= 25000) ||
-                              (!"INR".equalsIgnoreCase(expense.getCurrency()) && expense.getAmount() >= 500);
-        expense.setHighValueFlag(isHighValue);
+        double highThreshold = getCompanySupervisorLimit(companyCode, expense.getCurrency());
+        expense.setHighValueFlag(expense.getAmount() >= highThreshold);
 
         Expense saved = expenseRepository.save(expense);
         publishKafkaEvent("CLAIM_SUBMITTED", saved);
@@ -78,9 +99,8 @@ public class ExpenseService {
         existing.setDescription(updatedReq.getDescription());
         existing.setReceiptRef(updatedReq.getReceiptRef());
 
-        boolean isHighValue = ("INR".equalsIgnoreCase(existing.getCurrency()) && existing.getAmount() >= 25000) ||
-                              (!"INR".equalsIgnoreCase(existing.getCurrency()) && existing.getAmount() >= 500);
-        existing.setHighValueFlag(isHighValue);
+        double highThreshold = getCompanySupervisorLimit(companyCode, existing.getCurrency());
+        existing.setHighValueFlag(existing.getAmount() >= highThreshold);
         existing.setUpdatedAt(LocalDateTime.now());
 
         Expense saved = expenseRepository.save(existing);
@@ -140,22 +160,80 @@ public class ExpenseService {
             throw new IllegalArgumentException("Access denied: Expense belongs to another workspace");
         }
 
+        // Rule 1: Maker-Checker — koi bhi apna khud ka claim approve/reject nahi kar sakta
+        if (expense.getEmployeeEmail() != null && expense.getEmployeeEmail().equalsIgnoreCase(reviewerEmail)) {
+            throw new IllegalStateException("Maker-Checker Policy: You cannot approve or reject your own claim");
+        }
+
+        AppUser reviewer = userRepository.findByEmail(reviewerEmail)
+                .orElseThrow(() -> new IllegalArgumentException("Reviewer account not found"));
+        Role reviewerRole = reviewer.getRole();
+
+        if (reviewerRole == Role.ROLE_EMPLOYEE) {
+            throw new IllegalStateException("Employees do not have approval authority");
+        }
+
+        // Rule 2: Assigned Higher-Up Verification (agar employee ke Higher Ups mapped hain)
+        userRepository.findByEmail(expense.getEmployeeEmail()).ifPresent(submitter -> {
+            boolean hasMappedHigherUps = (submitter.getReportingToEmail() != null && !submitter.getReportingToEmail().isBlank())
+                    || (submitter.getSecondaryApproverEmail() != null && !submitter.getSecondaryApproverEmail().isBlank());
+            boolean isDirectHigherUp = reviewerEmail.equalsIgnoreCase(submitter.getReportingToEmail())
+                    || reviewerEmail.equalsIgnoreCase(submitter.getSecondaryApproverEmail());
+
+            if (hasMappedHigherUps && !isDirectHigherUp && reviewerRole != Role.ROLE_SENIOR_ADMIN) {
+                throw new IllegalStateException("Hierarchy Policy: You are not listed in this employee's Current Higher Ups");
+            }
+        });
+
+        double tlLimit = getCompanyTlLimit(companyCode, expense.getCurrency());
+        double supervisorLimit = getCompanySupervisorLimit(companyCode, expense.getCurrency());
+        String cleanRemarks = (remarks != null && !remarks.isBlank()) ? remarks.trim() : "";
+
         if (decision == ExpenseStatus.REJECTED) {
             expense.setStatus(ExpenseStatus.REJECTED);
             expense.setReviewedBy(reviewerEmail);
-            expense.setManagerRemarks(remarks != null && !remarks.isBlank() ? remarks.trim() : "Rejected during audit");
+            expense.setManagerRemarks(cleanRemarks.isEmpty() ? "Rejected by " + reviewer.getFullName() : cleanRemarks);
         } else if (decision == ExpenseStatus.APPROVED) {
-            if (expense.getStatus() == ExpenseStatus.PENDING && expense.isHighValueFlag() && !isSeniorAdmin) {
-                expense.setStatus(ExpenseStatus.PENDING_SENIOR);
-                expense.setReviewedBy(reviewerEmail);
-                expense.setManagerRemarks("L1 Verified by " + reviewerEmail + " — Escalated for Senior Approval"
-                        + (remarks != null && !remarks.isBlank() ? " (" + remarks.trim() + ")" : ""));
-            } else if (expense.getStatus() == ExpenseStatus.PENDING_SENIOR && !isSeniorAdmin) {
-                throw new IllegalStateException("High-value claim requires Senior Admin final approval");
-            } else {
+            if (expense.getStatus() == ExpenseStatus.PENDING) {
+                if (reviewerRole == Role.ROLE_TL) {
+                    if (expense.getAmount() <= tlLimit) {
+                        expense.setStatus(ExpenseStatus.APPROVED);
+                        expense.setReviewedBy(reviewerEmail);
+                        expense.setManagerRemarks("TL Approved (" + reviewer.getFullName() + ")" + (cleanRemarks.isEmpty() ? "" : ": " + cleanRemarks));
+                    } else {
+                        expense.setStatus(ExpenseStatus.PENDING_SENIOR);
+                        expense.setReviewedBy(reviewerEmail);
+                        expense.setManagerRemarks("TL Verified by " + reviewer.getFullName() + " — Escalated (Exceeds TL Limit)"
+                                + (cleanRemarks.isEmpty() ? "" : " [" + cleanRemarks + "]"));
+                    }
+                } else if (reviewerRole == Role.ROLE_SUPERVISOR || reviewerRole == Role.ROLE_MANAGER) {
+                    if (expense.getAmount() < supervisorLimit) {
+                        expense.setStatus(ExpenseStatus.APPROVED);
+                        expense.setReviewedBy(reviewerEmail);
+                        expense.setManagerRemarks("Supervisor Approved (" + reviewer.getFullName() + ")" + (cleanRemarks.isEmpty() ? "" : ": " + cleanRemarks));
+                    } else {
+                        expense.setStatus(ExpenseStatus.PENDING_SENIOR);
+                        expense.setReviewedBy(reviewerEmail);
+                        expense.setManagerRemarks("Supervisor Verified by " + reviewer.getFullName() + " — Escalated for Senior Admin"
+                                + (cleanRemarks.isEmpty() ? "" : " [" + cleanRemarks + "]"));
+                    }
+                } else if (reviewerRole == Role.ROLE_SENIOR_ADMIN) {
+                    expense.setStatus(ExpenseStatus.APPROVED);
+                    expense.setReviewedBy(reviewerEmail);
+                    expense.setManagerRemarks("Senior Approved (" + reviewer.getFullName() + ")" + (cleanRemarks.isEmpty() ? "" : ": " + cleanRemarks));
+                }
+            } else if (expense.getStatus() == ExpenseStatus.PENDING_SENIOR) {
+                if (expense.getAmount() >= supervisorLimit && reviewerRole != Role.ROLE_SENIOR_ADMIN) {
+                    throw new IllegalStateException("Amount exceeds Supervisor limit — requires Senior Admin final approval");
+                }
+                if (reviewerRole == Role.ROLE_TL) {
+                    throw new IllegalStateException("Escalated claim cannot be finalized by TL");
+                }
+                String prev = expense.getManagerRemarks() != null ? expense.getManagerRemarks() + " | " : "";
                 expense.setStatus(ExpenseStatus.APPROVED);
                 expense.setReviewedBy(reviewerEmail);
-                expense.setManagerRemarks(remarks != null && !remarks.isBlank() ? remarks.trim() : "Approved for payout");
+                expense.setManagerRemarks(prev + "Final Sign-off by " + reviewer.getFullName()
+                        + (cleanRemarks.isEmpty() ? "" : " (" + cleanRemarks + ")"));
             }
         }
 
@@ -174,18 +252,18 @@ public class ExpenseService {
         sb.append("ID,Company,Employee,Email,Department,Category,Currency,Amount,HighValueFlag,Status,ReviewedBy,ManagerRemarks,CreatedAt\n");
         for (Expense e : list) {
             sb.append(e.getId()).append(",")
-              .append(escapeCsv(e.getCompanyCode())).append(",")
-              .append(escapeCsv(e.getEmployeeName())).append(",")
-              .append(escapeCsv(e.getEmployeeEmail())).append(",")
-              .append(escapeCsv(e.getDepartment())).append(",")
-              .append(escapeCsv(e.getCategory())).append(",")
-              .append(escapeCsv(e.getCurrency())).append(",")
-              .append(e.getAmount()).append(",")
-              .append(e.isHighValueFlag()).append(",")
-              .append(e.getStatus()).append(",")
-              .append(escapeCsv(e.getReviewedBy())).append(",")
-              .append(escapeCsv(e.getManagerRemarks())).append(",")
-              .append(e.getCreatedAt()).append("\n");
+                    .append(escapeCsv(e.getCompanyCode())).append(",")
+                    .append(escapeCsv(e.getEmployeeName())).append(",")
+                    .append(escapeCsv(e.getEmployeeEmail())).append(",")
+                    .append(escapeCsv(e.getDepartment())).append(",")
+                    .append(escapeCsv(e.getCategory())).append(",")
+                    .append(escapeCsv(e.getCurrency())).append(",")
+                    .append(e.getAmount()).append(",")
+                    .append(e.isHighValueFlag()).append(",")
+                    .append(e.getStatus()).append(",")
+                    .append(escapeCsv(e.getReviewedBy())).append(",")
+                    .append(escapeCsv(e.getManagerRemarks())).append(",")
+                    .append(e.getCreatedAt()).append("\n");
         }
         return sb.toString();
     }
