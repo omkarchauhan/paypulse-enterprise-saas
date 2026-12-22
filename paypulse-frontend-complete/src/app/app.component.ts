@@ -33,41 +33,41 @@ import { DashboardSummary, Expense, HierarchyEntry, TeamMember } from './models/
 
         <form (ngSubmit)="handleAuth()" class="auth-form">
           <div *ngIf="authMode !== 'LOGIN'" class="field">
-            <label>Your Full Name</label>
-            <input type="text" [(ngModel)]="authForm.fullName" name="fullName" placeholder="Omkar Chauhan" required />
+            <label for="authFullName">Your Full Name</label>
+            <input id="authFullName" type="text" [(ngModel)]="authForm.fullName" name="fullName" placeholder="Omkar Chauhan" required />
           </div>
 
           <div *ngIf="authMode === 'CREATE_ORG'" class="field">
-            <label>Company / Organization Name</label>
-            <input type="text" [(ngModel)]="authForm.companyName" name="companyName" placeholder="ANR Software Pvt. Ltd." required />
+            <label for="authCompanyName">Company / Organization Name</label>
+            <input id="authCompanyName" type="text" [(ngModel)]="authForm.companyName" name="companyName" placeholder="ANR Software Pvt. Ltd." required />
           </div>
 
           <div *ngIf="authMode === 'CREATE_ORG'" class="field">
-            <label>Primary Currency</label>
-            <select [(ngModel)]="authForm.defaultCurrency" name="defaultCurrency">
+            <label for="authCurrency">Primary Currency</label>
+            <select id="authCurrency" [(ngModel)]="authForm.defaultCurrency" name="defaultCurrency">
               <option value="INR">INR (₹) — Indian Rupee</option>
               <option value="USD">USD ($) — US Dollar</option>
             </select>
           </div>
 
           <div *ngIf="authMode === 'JOIN_ORG'" class="field">
-            <label>Company Invite Code</label>
-            <input type="text" [(ngModel)]="authForm.inviteCode" name="inviteCode" placeholder="e.g. ANRS-FE21" required />
+            <label for="authInviteCode">Company Invite Code</label>
+            <input id="authInviteCode" type="text" [(ngModel)]="authForm.inviteCode" name="inviteCode" placeholder="e.g. ANRS-FE21" required />
           </div>
 
           <div class="field">
-            <label>Work Email</label>
-            <input type="email" [(ngModel)]="authForm.email" name="email" placeholder="name@company.com" required />
+            <label for="authEmail">Work Email</label>
+            <input id="authEmail" type="email" [(ngModel)]="authForm.email" name="email" placeholder="name@company.com" required />
           </div>
 
           <div class="field">
-            <label>Password</label>
-            <input type="password" [(ngModel)]="authForm.password" name="password" placeholder="••••••••" required />
+            <label for="authPassword">Password</label>
+            <input id="authPassword" type="password" [(ngModel)]="authForm.password" name="password" placeholder="••••••••" required />
           </div>
 
           <div *ngIf="authMode === 'JOIN_ORG'" class="field">
-            <label>Band / Role</label>
-            <select [(ngModel)]="authForm.role" name="role">
+            <label for="authRole">Band / Role</label>
+            <select id="authRole" [(ngModel)]="authForm.role" name="role">
               <option value="ROLE_EMPLOYEE">Employee (Submit Claims)</option>
               <option value="ROLE_TL">Team Lead (TL Limit Approval)</option>
               <option value="ROLE_SUPERVISOR">Supervisor (Mid-Tier Approval)</option>
@@ -79,6 +79,11 @@ import { DashboardSummary, Expense, HierarchyEntry, TeamMember } from './models/
             {{ loading ? 'Processing...' : (authMode === 'LOGIN' ? 'Sign In to Workspace' : (authMode === 'CREATE_ORG' ? 'Launch Company Workspace' : 'Join Company Workspace')) }}
           </button>
         </form>
+
+        <div class="demo-divider"><span>or</span></div>
+        <button type="button" class="btn-outline full" (click)="launchDemo()">
+          Explore Interactive Demo (No Account Needed)
+        </button>
       </div>
     </div>
 
@@ -144,6 +149,7 @@ import { DashboardSummary, Expense, HierarchyEntry, TeamMember } from './models/
             </p>
           </div>
           <div class="header-actions">
+            <span *ngIf="auth.isDemoMode()" class="demo-pill">DEMO WORKSPACE</span>
             <span class="active-user-pill">
               {{ auth.getUser()?.fullName }} • {{ roleLabel }}
             </span>
@@ -641,8 +647,12 @@ import { DashboardSummary, Expense, HierarchyEntry, TeamMember } from './models/
     .logo-row h1 { margin: 0; font-size: 1.35rem; font-weight: 700; color: #0F172A; }
     .logo-row p { margin: 2px 0 0; color: #64748B; font-size: 0.84rem; }
     .mode-switch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #F8FAFC; padding: 4px; border-radius: 10px; border: 1px solid #E2E8F0; margin-bottom: 20px; }
-    .mode-switch button { border: none; background: transparent; padding: 8px 4px; border-radius: 8px; font-weight: 600; font-size: 0.82rem; cursor: pointer; color: #64748B; transition: background 0.15s, color 0.15s; }
+    .mode-switch button { border: none; background: transparent; padding: 8px 6px; border-radius: 8px; font-weight: 600; font-size: 0.78rem; white-space: nowrap; cursor: pointer; color: #64748B; transition: background 0.15s, color 0.15s; }
     .mode-switch button.active { background: #FFFFFF; color: #4F46E5; border: 1px solid #E2E8F0; }
+    .demo-divider { display: flex; align-items: center; gap: 10px; margin: 16px 0 12px; color: #94A3B8; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; }
+    .demo-divider::before, .demo-divider::after { content: ''; flex: 1; height: 1px; background: #E2E8F0; }
+    .btn-outline.full { width: 100%; padding: 11px 14px; }
+    .demo-pill { background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; padding: 6px 10px; border-radius: 8px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; }
 
     .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
     .field label { font-size: 0.8rem; font-weight: 600; color: #334155; }
@@ -1096,9 +1106,22 @@ export class AppComponent implements OnInit {
       },
       error: (err) => {
         this.loading = false;
-        this.showToast(err.error?.error || 'Authentication failed', true);
+        if (err.status === 0 || err.status === 404) {
+          this.showToast('Live backend not connected yet — click "Explore Interactive Demo" below!', true);
+        } else {
+          this.showToast(err.error?.error || 'Authentication failed', true);
+        }
       }
     });
+  }
+
+  launchDemo(): void {
+    const user = this.auth.enterDemoMode('ROLE_SENIOR_ADMIN');
+    this.activeTab = 'DASHBOARD';
+    this.initUserDefaults();
+    this.loadPolicy();
+    this.showToast(`Demo Workspace ready — signed in as ${user.fullName}`);
+    this.loadDashboard();
   }
 
   logout(): void {

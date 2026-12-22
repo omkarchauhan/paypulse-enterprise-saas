@@ -18,6 +18,7 @@ export class AuthService {
   private readonly apiUrl = `${environment.apiUrl}/auth`;
   private readonly tokenKey = 'paypulse_token';
   private readonly userKey = 'paypulse_user';
+  private readonly demoKey = 'paypulse_demo';
 
   constructor(private http: HttpClient) {}
 
@@ -47,7 +48,30 @@ export class AuthService {
     return raw ? JSON.parse(raw) : null;
   }
 
+  isDemoMode(): boolean {
+    return localStorage.getItem(this.demoKey) === 'true';
+  }
+
+  enterDemoMode(role: UserSession['role'] = 'ROLE_SENIOR_ADMIN'): UserSession {
+    const demoUser: UserSession = {
+      token: 'demo-session',
+      fullName: 'Omkar Chauhan',
+      email: 'omkar@anrsoftware.com',
+      role,
+      companyCode: 'ANRS-DEMO',
+      companyName: 'ANR Software Pvt. Ltd.',
+      defaultCurrency: 'INR'
+    };
+    localStorage.setItem(this.demoKey, 'true');
+    localStorage.setItem(this.tokenKey, demoUser.token);
+    localStorage.setItem(this.userKey, JSON.stringify(demoUser));
+    return demoUser;
+  }
+
   isLoggedIn(): boolean {
+    if (this.isDemoMode() && this.getUser()) {
+      return true;
+    }
     const token = this.getToken();
     if (!token) return false;
     try {
@@ -73,6 +97,7 @@ export class AuthService {
   }
 
   logout(): void {
+    localStorage.removeItem(this.demoKey);
     localStorage.removeItem(this.tokenKey);
     localStorage.removeItem(this.userKey);
   }
