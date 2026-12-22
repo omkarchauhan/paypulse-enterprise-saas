@@ -1,12 +1,13 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { DashboardSummary, Expense, TeamMember } from '../models/expense.model';
+import { DashboardSummary, Expense, HierarchyEntry, TeamMember } from '../models/expense.model';
 import { AuthService } from './auth.service';
+import { environment } from '../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class ExpenseService {
-  private readonly baseUrl = 'http://localhost:8080/api';
+  private readonly baseUrl = environment.apiUrl;
 
   constructor(private http: HttpClient, private auth: AuthService) {}
 
@@ -53,11 +54,39 @@ export class ExpenseService {
     return this.http.get<TeamMember[]>(`${this.baseUrl}/team`, { headers: this.headers() });
   }
 
-  addTeamMember(member: { fullName: string; email: string; password: string; role: string }): Observable<TeamMember> {
+  getCompanyPolicy(): Observable<{ tlApprovalLimit: number; supervisorApprovalLimit: number; currency: string }> {
+    return this.http.get<{ tlApprovalLimit: number; supervisorApprovalLimit: number; currency: string }>(
+      `${this.baseUrl}/team/policy`,
+      { headers: this.headers() }
+    );
+  }
+
+  updateCompanyPolicy(policy: { tlApprovalLimit: number; supervisorApprovalLimit: number }): Observable<any> {
+    return this.http.put(`${this.baseUrl}/team/policy`, policy, { headers: this.headers() });
+  }
+
+  getMyHierarchy(): Observable<{ higherUps: HierarchyEntry[]; lowerDowns: HierarchyEntry[] }> {
+    return this.http.get<{ higherUps: HierarchyEntry[]; lowerDowns: HierarchyEntry[] }>(
+      `${this.baseUrl}/team/hierarchy`,
+      { headers: this.headers() }
+    );
+  }
+
+  addTeamMember(member: any): Observable<TeamMember> {
     return this.http.post<TeamMember>(`${this.baseUrl}/team/add`, member, { headers: this.headers() });
   }
 
-  updateMemberRole(id: number, role: string): Observable<TeamMember> {
-    return this.http.patch<TeamMember>(`${this.baseUrl}/team/${id}/role`, { role }, { headers: this.headers() });
+  bulkUploadTeam(file: File): Observable<{ created: number; skipped: number; message: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<{ created: number; skipped: number; message: string }>(
+      `${this.baseUrl}/team/bulk-upload`,
+      formData,
+      { headers: this.headers() }
+    );
+  }
+
+  updateMemberHierarchy(id: number, payload: any): Observable<TeamMember> {
+    return this.http.patch<TeamMember>(`${this.baseUrl}/team/${id}/role`, payload, { headers: this.headers() });
   }
 }

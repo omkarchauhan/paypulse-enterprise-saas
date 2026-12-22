@@ -13,9 +13,13 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
@@ -173,14 +177,12 @@ public class ExpenseService {
             throw new IllegalStateException("Employees do not have approval authority");
         }
 
-        // Rule 2: Assigned Higher-Up Verification (agar employee ke Higher Ups mapped hain)
+        // Rule 2: Assigned Higher-Up Verification (direct or indirect reporting chain)
         userRepository.findByEmail(expense.getEmployeeEmail()).ifPresent(submitter -> {
             boolean hasMappedHigherUps = (submitter.getReportingToEmail() != null && !submitter.getReportingToEmail().isBlank())
                     || (submitter.getSecondaryApproverEmail() != null && !submitter.getSecondaryApproverEmail().isBlank());
-            boolean isDirectHigherUp = reviewerEmail.equalsIgnoreCase(submitter.getReportingToEmail())
-                    || reviewerEmail.equalsIgnoreCase(submitter.getSecondaryApproverEmail());
 
-            if (hasMappedHigherUps && !isDirectHigherUp && reviewerRole != Role.ROLE_SENIOR_ADMIN) {
+            if (hasMappedHigherUps && reviewerRole != Role.ROLE_SENIOR_ADMIN && !isInReportingChain(submitter, reviewerEmail)) {
                 throw new IllegalStateException("Hierarchy Policy: You are not listed in this employee's Current Higher Ups");
             }
         });
@@ -266,6 +268,34 @@ public class ExpenseService {
                     .append(e.getCreatedAt()).append("\n");
         }
         return sb.toString();
+    }
+
+    private boolean isInReportingChain(AppUser submitter, String reviewerEmail) {
+        if (reviewerEmail == null || reviewerEmail.isBlank()) {
+            return false;
+        }
+        String target = reviewerEmail.trim().toLowerCase();
+        Set<String> visited = new HashSet<>();
+        if (submitter.getEmail() != null) {
+            visited.add(submitter.getEmail().trim().toLowerCase());
+        }
+        Queue<AppUser> queue = new ArrayDeque<>();
+        queue.add(submitter);
+
+        while (!queue.isEmpty()) {
+            AppUser current = queue.poll();
+            for (String candidate : new String[]{current.getReportingToEmail(), current.getSecondaryApproverEmail()}) {
+                if (candidate == null || candidate.isBlank()) continue;
+                String normalized = candidate.trim().toLowerCase();
+                if (normalized.equals(target)) {
+                    return true;
+                }
+                if (visited.add(normalized)) {
+                    userRepository.findByEmail(normalized).ifPresent(queue::add);
+                }
+            }
+        }
+        return false;
     }
 
     private String escapeCsv(String val) {

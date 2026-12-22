@@ -1,8 +1,8 @@
 export interface Expense {
   id?: number;
-  companyCode?: string;
   employeeName: string;
   employeeEmail?: string;
+  companyCode?: string;
   department: string;
   category: string;
   currency: string;
@@ -31,7 +31,21 @@ export interface TeamMember {
   id: number;
   fullName: string;
   email: string;
-  role: 'ROLE_EMPLOYEE' | 'ROLE_MANAGER' | 'ROLE_SENIOR_ADMIN';
+  role: 'ROLE_EMPLOYEE' | 'ROLE_TL' | 'ROLE_SUPERVISOR' | 'ROLE_MANAGER' | 'ROLE_SENIOR_ADMIN';
   companyCode: string;
   companyName: string;
+  teamName?: string;
+  department?: string;
+  reportingToEmail?: string;
+  secondaryApproverEmail?: string;
+}
+
+export interface HierarchyEntry {
+  id: number;
+  fullName: string;
+  email: string;
+  teamName: string;
+  department: string;
+  role: string;
+  isDirect: 'Yes' | 'No';
 }
