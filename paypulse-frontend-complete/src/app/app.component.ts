@@ -574,6 +574,29 @@ import { DashboardSummary, Expense, HierarchyEntry, TeamMember } from './models/
           </div>
         </section>
       </main>
+
+      <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+        <button type="button" [class.active]="activeTab === 'DASHBOARD'" (click)="activeTab = 'DASHBOARD'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Ledger</span>
+        </button>
+        <button type="button" [class.active]="activeTab === 'NEW_CLAIM'" (click)="activeTab = 'NEW_CLAIM'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+          <span>Submit</span>
+        </button>
+        <button type="button" [class.active]="activeTab === 'HIERARCHY'" (click)="openHierarchyTab()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Team</span>
+        </button>
+        <button type="button" *ngIf="canManageTeam" [class.active]="activeTab === 'TEAM'" (click)="openTeamTab()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Org</span>
+        </button>
+        <button type="button" [class.active]="activeTab === 'ANALYTICS'" (click)="activeTab = 'ANALYTICS'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+          <span>Charts</span>
+        </button>
+      </nav>
     </div>
 
     <!-- REVIEW MODAL -->
@@ -778,13 +801,90 @@ import { DashboardSummary, Expense, HierarchyEntry, TeamMember } from './models/
     .modal-field { margin-top: 16px; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 
+    .mobile-bottom-nav { display: none; }
+
     @media (max-width: 820px) {
       .toast { top: 12px; left: 16px; right: 16px; text-align: center; }
       .saas-layout { flex-direction: column; }
-      .sidebar { width: 100%; border-right: none; border-bottom: 1px solid #E2E8F0; }
-      .main-area { padding: 20px 16px; }
+      .sidebar {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        width: 100%;
+        padding: 10px 14px;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        border-right: none;
+        border-bottom: 1px solid #E2E8F0;
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(8px);
+      }
+      .sidebar-brand { min-width: 0; flex: 1; }
+      .sidebar-brand .logo-box { width: 34px; height: 34px; font-size: 0.85rem; border-radius: 8px; }
+      .sidebar-brand strong { font-size: 0.95rem; }
+      .sidebar-brand small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; font-size: 0.7rem; }
+      .invite-box { padding: 4px 8px; border-radius: 8px; flex-shrink: 0; }
+      .invite-label { display: none; }
+      .invite-row { gap: 6px; }
+      .invite-row code { font-size: 0.74rem; }
+      .invite-row button { padding: 3px 7px; font-size: 0.7rem; }
+      .nav-links { display: none; }
+      .sidebar-footer { border-top: none; padding-top: 0; flex-direction: row; align-items: center; flex-shrink: 0; }
+      .sidebar-footer .user-chip { display: none; }
+      .btn-logout { padding: 6px 10px; font-size: 0.74rem; }
+
+      .main-area { padding: 16px 14px 88px; }
+      .top-header { gap: 10px; margin-bottom: 16px; }
+      .top-header h2 { font-size: 1.18rem; }
+      .header-actions { gap: 8px; width: 100%; }
+      .header-actions .btn-outline,
+      .header-actions .btn-primary { padding: 8px 12px; font-size: 0.8rem; }
+
+      .kpi-row { grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+      .kpi { padding: 12px 14px; }
+      .kpi span { font-size: 0.68rem; margin-bottom: 4px; }
+      .kpi strong { font-size: 1.2rem; }
+
+      .panel { padding: 16px 14px; }
+      .toolbar input { min-width: 0; width: 100%; flex: 1 1 100%; }
+      .toolbar select { flex: 1; min-width: 0; }
       .grid-form { grid-template-columns: 1fr; }
       .span-2 { grid-column: span 1; }
+
+      .mobile-bottom-nav {
+        display: flex;
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 1100;
+        background: #FFFFFF;
+        border-top: 1px solid #E2E8F0;
+        padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+        justify-content: space-around;
+        align-items: center;
+        box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+      }
+      .mobile-bottom-nav button {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        background: transparent;
+        border: none;
+        padding: 6px 2px;
+        color: #64748B;
+        font-size: 0.68rem;
+        font-weight: 600;
+        cursor: pointer;
+        border-radius: 8px;
+      }
+      .mobile-bottom-nav button svg { width: 20px; height: 20px; }
+      .mobile-bottom-nav button.active { color: #4F46E5; background: #EEF2FF; }
     }
     @media (max-width: 480px) {
       .auth-screen { padding: 16px; }
