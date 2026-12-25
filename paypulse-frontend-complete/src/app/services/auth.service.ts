@@ -52,15 +52,15 @@ export class AuthService {
     return localStorage.getItem(this.demoKey) === 'true';
   }
 
-  enterDemoMode(role: UserSession['role'] = 'ROLE_SENIOR_ADMIN'): UserSession {
+  enterDemoMode(role: UserSession['role'] = 'ROLE_SENIOR_ADMIN', overrides?: Partial<UserSession>): UserSession {
     const demoUser: UserSession = {
       token: 'demo-session',
-      fullName: 'Omkar Chauhan',
-      email: 'omkar@anrsoftware.com',
-      role,
-      companyCode: 'ANRS-DEMO',
-      companyName: 'ANR Software Pvt. Ltd.',
-      defaultCurrency: 'INR'
+      fullName: overrides?.fullName || 'Omkar Chauhan',
+      email: overrides?.email || 'omkar@anrsoftware.com',
+      role: overrides?.role || role,
+      companyCode: overrides?.companyCode || 'ANRS-DEMO',
+      companyName: overrides?.companyName || 'ANR Software Pvt. Ltd.',
+      defaultCurrency: overrides?.defaultCurrency || 'INR'
     };
     localStorage.setItem(this.demoKey, 'true');
     localStorage.setItem(this.tokenKey, demoUser.token);

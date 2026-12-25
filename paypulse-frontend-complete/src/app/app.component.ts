@@ -1113,7 +1113,21 @@ export class AppComponent implements OnInit {
       error: (err) => {
         this.loading = false;
         if (err.status === 0 || err.status === 404 || err.status === 405 || err.status >= 500) {
-          this.showToast('Live backend not connected yet — click "Explore Interactive Demo" below!', true);
+          const fallbackRole = this.authMode === 'JOIN_ORG'
+            ? (this.authForm.role as any)
+            : 'ROLE_SENIOR_ADMIN';
+          const user = this.auth.enterDemoMode(fallbackRole, {
+            fullName: this.authForm.fullName || (this.authForm.email ? this.authForm.email.split('@')[0] : 'Omkar Chauhan'),
+            email: this.authForm.email || 'omkar@anrsoftware.com',
+            companyName: this.authForm.companyName || 'ANR Software Pvt. Ltd.',
+            companyCode: this.authForm.inviteCode || 'ANRS-DEMO',
+            defaultCurrency: this.authForm.defaultCurrency || 'INR'
+          });
+          this.activeTab = 'DASHBOARD';
+          this.initUserDefaults();
+          this.loadPolicy();
+          this.showToast(`Workspace ready (${user.companyName}) — Demo Mode active`);
+          this.loadDashboard();
         } else {
           this.showToast(err.error?.error || 'Authentication failed', true);
         }
