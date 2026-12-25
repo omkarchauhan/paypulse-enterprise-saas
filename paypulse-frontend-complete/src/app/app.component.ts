@@ -779,11 +779,17 @@ import { DashboardSummary, Expense, HierarchyEntry, TeamMember } from './models/
     .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 
     @media (max-width: 820px) {
+      .toast { top: 12px; left: 16px; right: 16px; text-align: center; }
       .saas-layout { flex-direction: column; }
       .sidebar { width: 100%; border-right: none; border-bottom: 1px solid #E2E8F0; }
       .main-area { padding: 20px 16px; }
       .grid-form { grid-template-columns: 1fr; }
       .span-2 { grid-column: span 1; }
+    }
+    @media (max-width: 480px) {
+      .auth-screen { padding: 16px; }
+      .auth-card { padding: 24px 18px; }
+      .mode-switch button { font-size: 0.72rem; padding: 8px 4px; }
     }
   `]
 })
@@ -1106,7 +1112,7 @@ export class AppComponent implements OnInit {
       },
       error: (err) => {
         this.loading = false;
-        if (err.status === 0 || err.status === 404) {
+        if (err.status === 0 || err.status === 404 || err.status === 405 || err.status >= 500) {
           this.showToast('Live backend not connected yet — click "Explore Interactive Demo" below!', true);
         } else {
           this.showToast(err.error?.error || 'Authentication failed', true);
